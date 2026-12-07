@@ -518,7 +518,7 @@ function render(){
   const dirX=Math.cos(player.dir), dirY=Math.sin(player.dir);
   const planeLen=Math.tan(FOV/2);
   const planeX=-dirY*planeLen, planeY=dirX*planeLen;
-  const horizon = RH/2 + player.pitch;
+  const horizon = RH/2 - player.pitch;
 
   // 地板 / 天花板
   const fg=sctx.createLinearGradient(0,horizon,0,RH);
