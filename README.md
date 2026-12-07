@@ -11,7 +11,7 @@
 | `gta-3d/` | 自由之城 · GTA-3D | 3D 开放世界漫步 |
 | `gta-lite/` | 自由城 · GTA-LITE | 3D 城市沙盒 |
 | `isle/` | ISLE · 浮岛 | 等距视角解谜 |
-| `haunted-house/` | 鬼屋探险 | 第一人称恐怖探索 |
+| `haunted-house/` | 鬼屋逃杀 | 第一人称恐怖跑酷 |
 | `sniper/` | 静默靶场 | 第一人称射击训练 |
 
 ## 本地运行
