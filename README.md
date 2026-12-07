@@ -1,8 +1,8 @@
-# MINI GAMES · 小游戏合集
+# 巴巴博一游戏机 · 小游戏合集
 
 纯浏览器渲染的 HTML5 / WebGL 小游戏，无需安装，点开即玩。
 
-在线游玩：https://liuxybababoyi-hub.github.io/mini-games/
+在线游玩：https://liuxybababoyi-hub.github.io/baba-boyi-games/
 
 ## 收录
 
