@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>静默靶场 · SILENT RANGE</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2305080a'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23e5dec9'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23262c30'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23c14b33'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./ui.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game" aria-label="第一人称靶场"></canvas>
+  <div id="fx-vignette"></div>
+  <canvas id="scope-overlay" aria-hidden="true"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="crosshair" aria-hidden="true">
+      <i class="ch-line ch-up"></i>
+      <i class="ch-line ch-down"></i>
+      <i class="ch-line ch-left"></i>
+      <i class="ch-line ch-right"></i>
+      <i class="ch-dot"></i>
+    </div>
+    <div id="hitmarker">✕</div>
+    <div id="floaters"></div>
+
+    <div id="hud-score" class="hud-block">
+      <span class="hud-label">分数 SCORE</span>
+      <b id="score">0</b>
+      <span id="combo" class="combo">连击 ×0</span>
+    </div>
+
+    <div id="hud-timer" class="hud-block">
+      <span class="hud-label">剩余时间</span>
+      <b id="timer">90</b>
+      <span id="diff-tag">普通</span>
+    </div>
+
+    <div id="hud-stats" class="hud-block">
+      <div><span class="hud-label">命中率</span><b id="accuracy">100%</b></div>
+      <div><span class="hud-label">平均反应</span><b id="reaction">—</b></div>
+    </div>
+
+    <div id="hud-ammo" class="hud-block">
+      <div class="weapon-line"><b id="weapon-name">SR-9</b><span id="weapon-cn">手枪</span></div>
+      <div class="ammo-line">
+        <span id="ammo-mag">15</span>
+        <span class="ammo-sep">/</span>
+        <span id="ammo-reserve">90</span>
+      </div>
+      <span class="hud-label" id="ammo-type">9×19mm · 弹匣 / 备弹</span>
+    </div>
+
+    <div id="reload-wrap" class="hidden">
+      <div class="reload-top"><span>换弹 RELOAD</span><span id="reload-pct">0%</span></div>
+      <div class="reload-track"><div id="reload-bar"></div></div>
+      <div id="reload-stage">退弹匣</div>
+    </div>
+
+    <div id="breath-wrap" class="hidden">
+      <span class="breath-label">屏息</span>
+      <div class="breath-track"><div id="breath-bar"></div></div>
+      <span id="breath-note">Shift 屏息</span>
+    </div>
+
+    <div id="bolt-tag" class="hidden">拉栓</div>
+
+    <div id="prompt" class="hidden"></div>
+    <div id="lock-hint" class="hidden">点击画面以锁定鼠标</div>
+    <div id="key-hints">1/2/3 切枪 · Q 换枪 · R 换弹 · F 检视 · 右键 开镜 · Shift 屏息 · Esc 暂停</div>
+  </div>
+
+  <section id="start-screen" class="screen">
+    <div class="start-shell">
+      <header class="start-head">
+        <p class="eyebrow">INDOOR RANGE / 室内射击训练</p>
+        <h1>静默靶场<span>SILENT RANGE</span></h1>
+        <p class="lead">呼吸、准星、扳机。选择你的训练强度。</p>
+      </header>
+
+      <div class="target-opts start-targets">
+        <span class="target-label">靶面 TARGET FACE</span>
+        <div class="seg" role="group" aria-label="靶面">
+          <button type="button" class="seg-btn face-btn" data-face="paper" aria-pressed="true">标准靶纸</button>
+          <button type="button" class="seg-btn face-btn" data-face="photo" aria-pressed="false" disabled>我的照片</button>
+        </div>
+        <button type="button" class="rings-toggle" data-rings aria-pressed="true"><i></i>显示环线</button>
+        <span class="target-hint" data-photo-hint>正在读取 assets/targets …</span>
+      </div>
+
+      <div class="diff-grid">
+        <button class="diff-card" data-diff="easy">
+          <div class="diff-top"><span class="diff-index">01</span><span class="diff-name">新手</span></div>
+          <p class="diff-desc">十个静止靶，无限时间与弹药。</p>
+          <ul>
+            <li>无时限 · 弹药无限</li>
+            <li>扩散最小</li>
+            <li>熟悉枪械手感</li>
+          </ul>
+          <span class="diff-go">开始训练 →</span>
+        </button>
+
+        <button class="diff-card" data-diff="normal">
+          <div class="diff-top"><span class="diff-index">02</span><span class="diff-name">普通</span></div>
+          <p class="diff-desc">静止靶与慢速横移靶混合，限时 90 秒。</p>
+          <ul>
+            <li>8 静止 + 2 横移</li>
+            <li>备弹 90 发</li>
+            <li>标准训练强度</li>
+          </ul>
+          <span class="diff-go">开始训练 →</span>
+        </button>
+
+        <button class="diff-card" data-diff="hard">
+          <div class="diff-top"><span class="diff-index">03</span><span class="diff-name">困难</span></div>
+          <p class="diff-desc">横移靶速度翻倍，加入升降靶，限时 60 秒。</p>
+          <ul>
+            <li>横移 ×2 · 2 个弹出靶</li>
+            <li>15 发弹匣 · 需换弹</li>
+            <li>备弹 60 发</li>
+          </ul>
+          <span class="diff-go">开始训练 →</span>
+        </button>
+
+        <button class="diff-card" data-diff="hell">
+          <div class="diff-top"><span class="diff-index">04</span><span class="diff-name">地狱</span></div>
+          <p class="diff-desc">全动态靶面、目标缩小 40%，限时 45 秒。</p>
+          <ul>
+            <li>快速横移 + 弹出靶</li>
+            <li>靶面缩小 40%</li>
+            <li>命中率低于 50% 失败</li>
+          </ul>
+          <span class="diff-go">开始训练 →</span>
+        </button>
+      </div>
+
+      <footer class="start-controls">
+        <div><kbd>W A S D</kbd><span>移动</span></div>
+        <div><kbd>Shift</kbd><span>慢走</span></div>
+        <div><kbd>左键</kbd><span>射击</span></div>
+        <div><kbd>右键</kbd><span>开镜 / 瞄准</span></div>
+        <div><kbd>1 / 2 / 3</kbd><span>手枪 / 狙击枪 / AK-47</span></div>
+        <div><kbd>Q</kbd><span>上一把武器</span></div>
+        <div><kbd>R</kbd><span>换弹</span></div>
+        <div><kbd>F</kbd><span>检视</span></div>
+        <div><kbd>Shift</kbd><span>屏息</span></div>
+        <div><kbd>Space</kbd><span>跳跃</span></div>
+      </footer>
+      <p class="start-note">点击难度后鼠标将被锁定 · 按 Esc 暂停</p>
+    </div>
+  </section>
+
+  <section id="result-screen" class="screen hidden">
+    <div class="result-card">
+      <p class="eyebrow" id="result-eyebrow">TRAINING COMPLETE / 训练结束</p>
+      <div class="grade-row">
+        <div id="grade" class="grade">A</div>
+        <div class="grade-copy">
+          <h2 id="result-title">训练结束</h2>
+          <p id="result-sub">普通 · 命中率 68%</p>
+        </div>
+      </div>
+      <div class="result-grid">
+        <div><span>总分</span><b id="r-score">0</b></div>
+        <div><span>命中率</span><b id="r-acc">0%</b></div>
+        <div><span>平均反应</span><b id="r-react">—</b></div>
+        <div><span>最高连击</span><b id="r-combo">0</b></div>
+        <div><span>命中 / 射击</span><b id="r-hits">0 / 0</b></div>
+        <div><span>最远命中</span><b id="r-dist">—</b></div>
+        <div><span>用时</span><b id="r-time">0s</b></div>
+      </div>
+      <div class="result-actions">
+        <button id="btn-replay" class="btn primary">重玩本难度</button>
+        <button id="btn-menu" class="btn ghost">换难度</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause-screen" class="screen hidden">
+    <div class="pause-card">
+      <p class="eyebrow">SIMULATION PAUSED</p>
+      <h2>已暂停</h2>
+      <p>鼠标已解锁。继续训练会重新锁定鼠标。</p>
+      <div class="target-opts pause-targets">
+        <span class="target-label">靶面</span>
+        <div class="seg" role="group" aria-label="靶面">
+          <button type="button" class="seg-btn face-btn" data-face="paper" aria-pressed="true">标准靶纸</button>
+          <button type="button" class="seg-btn face-btn" data-face="photo" aria-pressed="false" disabled>我的照片</button>
+        </div>
+        <button type="button" class="rings-toggle" data-rings aria-pressed="true"><i></i>显示环线</button>
+        <span class="target-hint" data-photo-hint></span>
+      </div>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn primary">继续训练</button>
+        <button id="btn-end" class="btn ghost">结束本局</button>
+        <button id="btn-switch" class="btn ghost">换难度</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="error-banner"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鬼屋探险 · 惊魂夜</title>
+<style>
+  :root{
+    --blood:#a3122a;
+    --blood-dark:#4d0a16;
+    --ghost:#cfe6ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Georgia","SimSun",serif;user-select:none;}
+  #stage{position:fixed;inset:0;}
+  #game{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:none;}
+  .overlay{
+    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;color:#d8d3c8;z-index:10;background:rgba(0,0,0,.9);
+  }
+  .overlay.hidden{display:none;}
+  h1.title{
+    font-size:clamp(38px,8vw,84px);letter-spacing:.35em;color:var(--blood);
+    text-shadow:0 0 30px rgba(163,18,42,.7),0 0 80px rgba(163,18,42,.4);
+    margin-bottom:6px;font-weight:900;
+  }
+  h1.title .ghost{color:var(--ghost);text-shadow:0 0 30px rgba(207,230,255,.8);}
+  .subtitle{color:#8a8478;letter-spacing:.5em;font-size:14px;margin-bottom:34px;}
+  .btn{
+    display:inline-block;padding:14px 46px;margin:8px;font-size:20px;letter-spacing:.3em;
+    color:#e8e2d4;background:linear-gradient(180deg,#3a0d14,#25060b);border:1px solid var(--blood);
+    cursor:pointer;transition:.2s;font-family:inherit;border-radius:2px;
+  }
+  .btn:hover{background:linear-gradient(180deg,#5a1520,#3a0d14);box-shadow:0 0 24px rgba(163,18,42,.6);}
+  .instructions{max-width:560px;font-size:14px;line-height:2;color:#9a9384;margin-top:26px;letter-spacing:.05em;}
+  .instructions b{color:#cfc8b8;}
+  kbd{background:#1a1512;border:1px solid #4a423a;padding:1px 8px;border-radius:3px;font-family:inherit;color:#e0d8c8;}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;}
+  #hud.show{display:block;}
+  .topbar{position:absolute;top:16px;left:16px;right:16px;display:flex;gap:26px;align-items:center;font-size:13px;letter-spacing:.08em;}
+  .stat{display:flex;flex-direction:column;gap:5px;min-width:120px;}
+  .stat .label{color:#8a8478;font-size:11px;letter-spacing:.2em;}
+  .bar{height:10px;background:#120c0a;border:1px solid #3a332c;border-radius:2px;overflow:hidden;}
+  .bar>div{height:100%;transition:width .15s;}
+  #sanityFill{background:linear-gradient(90deg,#a3122a,#e0434f);}
+  #batteryFill{background:linear-gradient(90deg,#2a7a3a,#6fd06f);}
+  .keys{color:#e6c768;font-size:16px;letter-spacing:.1em;}
+  .keys .dim{color:#5a5248;}
+  #objective{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#cfc8b8;font-size:14px;letter-spacing:.12em;text-align:center;text-shadow:0 1px 4px #000;}
+  #message{position:absolute;top:88px;left:50%;transform:translateX(-50%);color:#ffd7b0;font-size:15px;letter-spacing:.15em;text-shadow:0 0 12px #000;opacity:0;transition:opacity .4s;}
+  #crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 6px rgba(255,255,255,.4);}
+  #minimap{position:absolute;left:16px;bottom:16px;border:1px solid #3a332c;background:rgba(8,5,4,.72);border-radius:2px;}
+  #scare{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:#000;}
+  #scare.show{display:flex;}
+  #scare img{width:100%;height:100%;object-fit:cover;filter:contrast(1.2);}
+  #noteBox{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);}
+  #noteBox.show{display:flex;}
+  #noteInner{max-width:520px;background:#14100d;border:1px solid #4a423a;padding:34px 40px;color:#c9c2b4;line-height:2;font-size:16px;letter-spacing:.06em;position:relative;}
+  #noteInner .hint{margin-top:18px;color:#6d675c;font-size:12px;letter-spacing:.2em;}
+  #noteInner::before{content:"— 一张泛黄的纸条 —";display:block;color:#8a8478;font-size:12px;letter-spacing:.3em;margin-bottom:14px;}
+  .dead-txt{color:var(--blood);font-size:clamp(30px,6vw,60px);letter-spacing:.3em;text-shadow:0 0 30px rgba(163,18,42,.8);}
+  .win-txt{color:#d8e6c0;font-size:clamp(26px,5vw,54px);letter-spacing:.3em;text-shadow:0 0 30px rgba(140,200,120,.5);}
+</style>
+</head>
+<body>
+  <div id="stage"><canvas id="game" width="512" height="320"></canvas></div>
+
+  <div id="hud">
+    <div class="topbar">
+      <div class="stat"><span class="label">SANITY 理智</span><div class="bar"><div id="sanityFill" style="width:100%"></div></div></div>
+      <div class="stat"><span class="label">BATTERY 电量</span><div class="bar"><div id="batteryFill" style="width:100%"></div></div></div>
+      <div class="keys" id="keysDisplay">🔑 <span id="keyCount">0</span><span class="dim"> / 3</span></div>
+    </div>
+    <div id="message"></div>
+    <div id="crosshair"></div>
+    <canvas id="minimap" width="144" height="120"></canvas>
+    <div id="objective"></div>
+  </div>
+
+  <div id="scare"><canvas id="scareFace" width="512" height="320"></canvas></div>
+
+  <div id="menu" class="overlay">
+    <h1 class="title">鬼<span class="ghost">屋</span>探险</h1>
+    <div class="subtitle">— 惊 魂 夜 —</div>
+    <button class="btn" id="btnStart">开始游戏</button>
+    <div class="instructions">
+      你在深夜闯进一座废弃的<span style="color:#c9c2b4">古宅</span>，需要找到<b>三把钥匙</b>打开大门逃出去。<br>
+      黑暗中只有<b>手电筒</b>照亮前路，而宅子里……<b>有东西</b>在游荡。<br><br>
+      <b>W A S D</b> 移动　<b>鼠标</b> 转视角　<b>F</b> 开关手电筒　<b>E</b> 开门/交互<br>
+      <kbd>←↑↓→</kbd> 也可移动旋转　<b>Esc</b> 暂停<br>
+      靠近幽灵会掉<b>理智</b>，理智归零即死；找到<b>电池</b>补充电量。<br>
+      <span style="color:#8a8478;font-size:12px;">提示：戴上耳机体验更佳。</span>
+    </div>
+  </div>
+
+  <div id="noteBox"><div id="noteInner"><span id="noteText"></span><div class="hint">按 E 或 Enter 收起</div></div></div>
+
+  <div id="death" class="overlay hidden">
+    <div class="dead-txt">你没能逃出去</div>
+    <div class="subtitle" style="margin-top:18px;">黑暗吞没了一切……</div>
+    <button class="btn" id="btnRetry">重新开始</button>
+  </div>
+
+  <div id="win" class="overlay hidden">
+    <div class="win-txt">你逃出来了</div>
+    <div class="subtitle" style="margin-top:18px;">晨光刺眼，你终于重获自由。</div>
+    <button class="btn" id="btnAgain">再玩一次</button>
+  </div>
+
+<script>
+(function(){
+'use strict';
+
+/* ===================== 地图 ===================== */
+const MAP_RAW = `
+########################
+#S........#......#....#
+#.........#..N...#.B..#
+#..K......#......#....#
+#.........#......#....#
+#.........#..##..#....#
+#.........#......#....#
+#.........#..G...#..N.#
+#.........#......#....#
+#.........#......#....#
+#.........#......#....#
+#...###....##..##.....#
+#...#..............B..#
+#...#..K....#.........#
+#...#.......#..##.....#
+#...####....#.........#
+#.K.........#..N......#
+#....G......#.........#
+#...........####..E...#
+########################
+`;
+let MAP = MAP_RAW.split('\n').map(r=>r.trim()).filter(Boolean);
+const MW = Math.max.apply(null, MAP.map(r=>r.length));
+MAP = MAP.map(r=>r.padEnd(MW,'#'));
+const MH = MAP.length;
+
+/* ===================== 常量 ===================== */
+const RW = 512, RH = 320;
+const FOV = Math.PI/3;
+const PLR = 0.20;      // 玩家碰撞半径
+const MAXD = 20;        // 最远可见距离
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scene = document.createElement('canvas'); scene.width=RW; scene.height=RH;
+const sctx = scene.getContext('2d');
+
+/* ===================== 解析地图 ===================== */
+const grid = [];
+let startX=0.5, startY=0.5;
+let exitCell = null;
+const keysArr = [];
+const batteries = [];
+const notes = [];
+const ghostSpawns = [];
+
+for(let y=0;y<MH;y++){
+  grid[y]=[];
+  for(let x=0;x<MW;x++){
+    const c = MAP[y][x];
+    if(c==='#') grid[y][x]=1;
+    else if(c==='E'){ grid[y][x]=3; exitCell={x,y}; }
+    else {
+      grid[y][x]=0;
+      if(c==='S'){ startX=x+0.5; startY=y+0.5; }
+      else if(c==='K') keysArr.push({x:x+0.5,y:y+0.5,collected:false});
+      else if(c==='B') batteries.push({x:x+0.5,y:y+0.5,taken:false});
+      else if(c==='N') notes.push({x:x+0.5,y:y+0.5,read:false});
+      else if(c==='G') ghostSpawns.push({x:x+0.5,y:y+0.5});
+    }
+  }
+}
+
+const NOTE_TEXTS = [
+  "1907 年冬天，这家的主人离奇失踪。全家七口人，一夜之间，了无音讯。",
+  "墙上有一道道抓痕，像是被什么东西拖进去的。地上用血写着：『它还在下面。』",
+  "大门的钥匙被分成了三把，藏在这栋房子的三个角落里。找到它们，你才可能出去。",
+  "不要盯着它的眼睛看。它会感受到你的目光，然后……找到你。",
+  "出口就在眼前。陌生人，祝你好运——如果你还活着走到这里的话。"
+];
+
+/* ===================== 纹理与精灵 ===================== */
+function makeBrick(seedHue){
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  const base = seedHue<0.5 ? '#3a2a28' : '#2c3138';
+  g.fillStyle=base; g.fillRect(0,0,64,64);
+  g.fillStyle='rgba(0,0,0,.45)';
+  for(let y=0;y<64;y+=16){ g.fillRect(0,y,64,2); }
+  for(let y=0;y<64;y+=16){
+    const off = (y/16)%2===0?0:16;
+    for(let x=-16+off;x<64;x+=32){ g.fillRect(x,y,30,2); g.fillRect(x,y+7,30,2); }
+  }
+  // 噪点
+  for(let i=0;i<260;i++){
+    const a = Math.random()*0.16;
+    g.fillStyle='rgba('+(Math.random()<0.5?'0,0,0':'255,255,255')+','+a.toFixed(2)+')';
+    g.fillRect(Math.random()*64,Math.random()*64,1,1);
+  }
+  return c;
+}
+function makeDoor(){
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  g.fillStyle='#2a1710'; g.fillRect(0,0,64,64);
+  g.fillStyle='#5a3420'; g.fillRect(6,4,52,56);
+  g.fillStyle='#3a2010';
+  for(let i=0;i<4;i++) g.fillRect(12,10+i*14,44,6);
+  g.fillStyle='#c9a24a'; g.fillRect(50,30,4,6);
+  g.strokeStyle='#1a0e08'; g.lineWidth=3; g.strokeRect(6,4,52,56);
+  return c;
+}
+const texBrick = makeBrick(0);
+const texBrick2 = makeBrick(1);
+const texDoor = makeDoor();
+
+function makeKeySprite(){
+  const c=document.createElement('canvas'); c.width=c.height=48;
+  const g=c.getContext('2d');
+  g.translate(24,24);
+  g.strokeStyle='#f2d05e'; g.lineWidth=4; g.lineCap='round';
+  g.beginPath(); g.arc(-4,0,8,0,Math.PI*2); g.stroke();
+  g.beginPath(); g.moveTo(4,0); g.lineTo(18,0); g.stroke();
+  g.beginPath(); g.moveTo(12,0); g.lineTo(12,7); g.stroke();
+  g.beginPath(); g.moveTo(16,0); g.lineTo(16,6); g.stroke();
+  return c;
+}
+function makeBatterySprite(){
+  const c=document.createElement('canvas'); c.width=24; c.height=48;
+  const g=c.getContext('2d');
+  g.fillStyle='#1d5c2a'; g.fillRect(4,8,16,38);
+  g.fillStyle='#34a84e'; g.fillRect(8,14,8,26);
+  g.fillStyle='#1d5c2a'; g.fillRect(8,2,8,6);
+  g.strokeStyle='#b8d8b8'; g.lineWidth=2; g.strokeRect(4,8,16,38);
+  return c;
+}
+function makeNoteSprite(){
+  const c=document.createElement('canvas'); c.width=36; c.height=44;
+  const g=c.getContext('2d');
+  g.fillStyle='#cfc3a0'; g.fillRect(2,2,32,40);
+  g.fillStyle='#6b5f44';
+  for(let i=0;i<6;i++) g.fillRect(7,9+i*6,22,2);
+  g.strokeStyle='#8a7a55'; g.strokeRect(2,2,32,40);
+  return c;
+}
+function makeGhostSprite(){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d');
+  const grad=g.createRadialGradient(64,64,6,64,64,64);
+  grad.addColorStop(0,'rgba(220,240,255,.55)');
+  grad.addColorStop(1,'rgba(220,240,255,0)');
+  g.fillStyle=grad; g.fillRect(0,0,128,128);
+  // 幽灵身体（头 + 飘动的下摆）
+  g.fillStyle='rgba(225,240,255,.85)';
+  g.beginPath();
+  g.moveTo(34,58); g.quadraticCurveTo(30,30,64,26);
+  g.quadraticCurveTo(98,30,94,58);
+  g.quadraticCurveTo(100,96,88,104);
+  g.quadraticCurveTo(80,92,72,104);
+  g.quadraticCurveTo(64,92,56,104);
+  g.quadraticCurveTo(48,92,40,104);
+  g.quadraticCurveTo(28,96,34,58);
+  g.closePath(); g.fill();
+  // 眼睛
+  g.fillStyle='#0a0a12';
+  g.beginPath(); g.ellipse(54,40,7,11,0,0,Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(74,40,7,11,0,0,Math.PI*2); g.fill();
+  g.fillStyle='#ff3b30';
+  g.beginPath(); g.ellipse(55,43,2.6,4,0,0,Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(75,43,2.6,4,0,0,Math.PI*2); g.fill();
+  // 嘴
+  g.fillStyle='#0a0a12';
+  g.beginPath(); g.ellipse(64,60,6,9,0,0,Math.PI); g.fill();
+  return c;
+}
+const sprKey = makeKeySprite();
+const sprBattery = makeBatterySprite();
+const sprNote = makeNoteSprite();
+const sprGhost = makeGhostSprite();
+
+function drawScareFace(){
+  const c=document.getElementById('scareFace');
+  const g=c.getContext('2d');
+  g.fillStyle='#050405'; g.fillRect(0,0,c.width,c.height);
+  // 惨白巨脸
+  const cx=c.width/2, cy=c.height/2;
+  const rg=g.createRadialGradient(cx,cy,20,cx,cy,c.width*0.75);
+  rg.addColorStop(0,'#e8e4dc'); rg.addColorStop(1,'#6a6058');
+  g.fillStyle=rg;
+  g.beginPath(); g.ellipse(cx,cy,c.width*0.44,c.height*0.62,0,0,Math.PI*2); g.fill();
+  // 黑洞眼睛
+  g.fillStyle='#000';
+  g.beginPath(); g.ellipse(cx-74,cy-40,26,40,0,0,Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(cx+74,cy-40,26,40,0,0,Math.PI*2); g.fill();
+  // 血色泪
+  g.fillStyle='#8e0e16';
+  g.beginPath(); g.moveTo(cx-74,cy-4); g.lineTo(cx-74,cy+70); g.lineTo(cx-66,cy-4); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(cx+74,cy-4); g.lineTo(cx+74,cy+70); g.lineTo(cx+66,cy-4); g.closePath(); g.fill();
+  // 大张的嘴
+  g.fillStyle='#000';
+  g.beginPath(); g.ellipse(cx,cy+96,52,58,0,0,Math.PI*2); g.fill();
+  // 牙齿
+  g.fillStyle='#cfc6b8';
+  for(let i=-3;i<=3;i++){ g.fillRect(cx+i*14-4,cy+40,8,26); }
+  // 噪点
+  for(let i=0;i<800;i++){
+    g.fillStyle='rgba('+(Math.random()<0.5?'0,0,0':'255,255,255')+','+(Math.random()*0.14).toFixed(2)+')';
+    g.fillRect(Math.random()*c.width,Math.random()*c.height,2,2);
+  }
+}
+
+/* ===================== 音频 ===================== */
+let ac=null, master=null, noiseBuf=null, ambientNodes=null;
+function initAudio(){
+  if(ac) { if(ac.state==='suspended') ac.resume(); return; }
+  try{
+    ac = new (window.AudioContext||window.webkitAudioContext)();
+  }catch(e){ return; }
+  master = ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
+  // 噪声缓冲
+  const len = ac.sampleRate*1.2;
+  noiseBuf = ac.createBuffer(1,len,ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+}
+function startAmbient(){
+  if(!ac) return;
+  if(ambientNodes) return;
+  const g = ac.createGain(); g.gain.value=0.05;
+  const o1=ac.createOscillator(); o1.type='sine'; o1.frequency.value=41;
+  const o2=ac.createOscillator(); o2.type='sine'; o2.frequency.value=43.4;
+  const o3=ac.createOscillator(); o3.type='triangle'; o3.frequency.value=82;
+  const o3g=ac.createGain(); o3g.gain.value=0.25;
+  const filt=ac.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=240;
+  o1.connect(filt); o2.connect(filt); o3.connect(o3g); o3g.connect(filt);
+  filt.connect(g); g.connect(master);
+  // 风声
+  const noise=ac.createBufferSource(); noise.buffer=noiseBuf; noise.loop=true;
+  const nf=ac.createBiquadFilter(); nf.type='bandpass'; nf.frequency.value=520; nf.Q.value=0.4;
+  const ng=ac.createGain(); ng.gain.value=0.05;
+  noise.connect(nf); nf.connect(ng); ng.connect(g);
+  o1.start(); o2.start(); o3.start(); noise.start();
+  ambientNodes={g,o1,o2,o3,noise};
+  // 呼吸般起伏
+  let t=0;
+  (function breathe(){
+    if(!ambientNodes) return;
+    t+=0.03;
+    g.gain.value = 0.045 + Math.sin(t*0.35)*0.015;
+    setTimeout(breathe, 120);
+  })();
+}
+function stopAmbient(){
+  if(!ambientNodes||!ac) return;
+  try{ ambientNodes.o1.stop(); ambientNodes.o2.stop(); ambientNodes.o3.stop(); ambientNodes.noise.stop(); }catch(e){}
+  ambientNodes=null;
+}
+function sfx(type){
+  if(!ac) return;
+  const t=ac.currentTime;
+  const out=master;
+  if(type==='step'){
+    const src=ac.createBufferSource(); src.buffer=noiseBuf;
+    const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=320;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.14,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.12);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t+0.14);
+  }else if(type==='key'){
+    const o=ac.createOscillator(); o.type='sine';
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t);
+    o.frequency.setValueAtTime(660,t); o.frequency.setValueAtTime(990,t+0.1);
+    g.gain.exponentialRampToValueAtTime(0.3,t+0.04); g.gain.exponentialRampToValueAtTime(0.001,t+0.5);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+0.55);
+  }else if(type==='battery'){
+    const o=ac.createOscillator(); o.type='square'; o.frequency.setValueAtTime(520,t);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.2);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+0.22);
+  }else if(type==='note'){
+    const o=ac.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(392,t); o.frequency.setValueAtTime(494,t+0.12);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+0.42);
+  }else if(type==='whisper'){
+    const src=ac.createBufferSource(); src.buffer=noiseBuf;
+    const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.setValueAtTime(2200,t); f.frequency.linearRampToValueAtTime(900,t+1.4); f.Q.value=6;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.09,t+0.4); g.gain.exponentialRampToValueAtTime(0.0001,t+1.5);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t+1.6);
+  }else if(type==='heart'){
+    const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(58,t); o.frequency.exponentialRampToValueAtTime(40,t+0.12);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.5,t+0.02); g.gain.exponentialRampToValueAtTime(0.001,t+0.14);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+0.16);
+    const o2=ac.createOscillator(); o2.type='sine'; o2.frequency.setValueAtTime(50,t+0.16); o2.frequency.exponentialRampToValueAtTime(36,t+0.26);
+    const g2=ac.createGain(); g2.gain.setValueAtTime(0.0001,t+0.16); g2.gain.exponentialRampToValueAtTime(0.4,t+0.18); g2.gain.exponentialRampToValueAtTime(0.001,t+0.3);
+    o2.connect(g2); g2.connect(out); o2.start(t+0.16); o2.stop(t+0.3);
+  }else if(type==='stinger'){
+    // 尖叫式不和谐和弦 + 噪声爆发
+    const freqs=[220,233,466,932];
+    freqs.forEach((f,i)=>{
+      const o=ac.createOscillator(); o.type='sawtooth';
+      o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*1.5,t+0.5);
+      const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.22,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.7);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t+0.75);
+    });
+    const src=ac.createBufferSource(); src.buffer=noiseBuf;
+    const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=1200;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.5,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.6);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t+0.65);
+  }
+}
+
+/* ===================== 游戏状态 ===================== */
+let state='menu'; // menu | playing | paused | note | dead | win
+let keysCollected=0, battery=100, sanity=100, flashlightOn=true;
+let shake=0, scareTimer=0;
+const player={ x:startX, y:startY, dir:0, pitch:0 };
+const ghosts = ghostSpawns.map(s=>({ x:s.x, y:s.y, dir:Math.random()*Math.PI*2, wander:0, scareCd:0, wTimer:0 }));
+const zbuf = new Float32Array(RW);
+
+/* ===================== 输入 ===================== */
+const keys={};
+let mouseDX=0, mouseDY=0;
+let pointerLocked=false;
+function bindInput(){
+  window.addEventListener('keydown',e=>{
+    keys[e.code]=true;
+    if(e.code==='KeyF' && state==='playing'){ flashlightOn=!flashlightOn; msg(flashlightOn?'手电筒 开启':'手电筒 关闭'); }
+    if((e.code==='KeyE'||e.code==='Enter') && state==='note'){ closeNote(); }
+    if((e.code==='KeyE') && state==='playing'){ tryExit(); }
+    if(e.code==='Escape' && state==='playing'){ /* pointer lock 自动退出会触发暂停 */ }
+    if(e.code==='KeyM'){} // 预留
+  });
+  window.addEventListener('keyup',e=>{ keys[e.code]=false; });
+  window.addEventListener('mousemove',e=>{
+    if(pointerLocked && state==='playing'){
+      player.dir += e.movementX*0.0024;
+      player.pitch = Math.max(-130, Math.min(130, player.pitch + e.movementY*0.6));
+    }
+  });
+  document.addEventListener('pointerlockchange',()=>{
+    pointerLocked = (document.pointerLockElement===canvas);
+    if(state==='playing' && !pointerLocked){ state='paused'; showPause(); }
+  });
+}
+function showPause(){
+  msg('已暂停 — 点击画面继续');
+}
+function resume(){
+  if(state==='paused'){
+    state='playing';
+    canvas.requestPointerLock && canvas.requestPointerLock();
+    hideMessage();
+  }
+}
+
+/* ===================== 消息 ===================== */
+const msgEl=document.getElementById('message');
+let msgTimer=null;
+function msg(t){
+  msgEl.textContent=t; msgEl.style.opacity=1;
+  clearTimeout(msgTimer);
+  msgTimer=setTimeout(()=>{ msgEl.style.opacity=0; }, 2600);
+}
+function hideMessage(){ msgEl.style.opacity=0; }
+
+/* ===================== 工具 ===================== */
+function dist(ax,ay,bx,by){ const dx=ax-bx, dy=ay-by; return Math.sqrt(dx*dx+dy*dy); }
+function isWall(x,y){
+  const gx=Math.floor(x), gy=Math.floor(y);
+  if(gx<0||gy<0||gx>=MW||gy>=MH) return true;
+  return grid[gy][gx]===1 || grid[gy][gx]===3;
+}
+function canMove(x,y,r){
+  return !isWall(x-r,y-r)&&!isWall(x+r,y-r)&&!isWall(x-r,y+r)&&!isWall(x+r,y+r);
+}
+function hasLOS(x0,y0,x1,y1){
+  const dx=x1-x0, dy=y1-y0;
+  const steps=Math.ceil(dist(x0,y0,x1,y1)*2);
+  for(let i=1;i<steps;i++){
+    const t=i/steps;
+    if(isWall(x0+dx*t, y0+dy*t)) return false;
+  }
+  return true;
+}
+function randomFloorCell(){
+  for(let i=0;i<500;i++){
+    const x=1+Math.floor(Math.random()*(MW-2));
+    const y=1+Math.floor(Math.random()*(MH-2));
+    if(grid[y][x]===0 && dist(x+0.5,y+0.5,player.x,player.y)>5) return {x:x+0.5,y:y+0.5};
+  }
+  return {x:startX,y:startY};
+}
+
+/* ===================== 光线投射渲染 ===================== */
+function castRay(px,py,dirX,dirY){
+  let mapX=Math.floor(px), mapY=Math.floor(py);
+  const ddx=Math.abs(1/(dirX===0?1e-9:dirX));
+  const ddy=Math.abs(1/(dirY===0?1e-9:dirY));
+  let stepX,stepY,sideX,sideY;
+  if(dirX<0){ stepX=-1; sideX=(px-mapX)*ddx; } else { stepX=1; sideX=(mapX+1-px)*ddx; }
+  if(dirY<0){ stepY=-1; sideY=(py-mapY)*ddy; } else { stepY=1; sideY=(mapY+1-py)*ddy; }
+  let side=0, hit=0;
+  for(let i=0;i<64;i++){
+    if(sideX<sideY){ sideX+=ddx; mapX+=stepX; side=0; } else { sideY+=ddy; mapY+=stepY; side=1; }
+    if(mapX<0||mapY<0||mapX>=MW||mapY>=MH) break;
+    if(grid[mapY][mapX]===1||grid[mapY][mapX]===3){ hit=1; break; }
+  }
+  let perp;
+  if(side===0) perp=sideX-ddx; else perp=sideY-ddy;
+  let wallX = side===0 ? py+perp*dirY : px+perp*dirX;
+  wallX -= Math.floor(wallX);
+  return {hit, perp:Math.max(perp,0.0001), side, mapX, mapY, wallX};
+}
+
+function render(){
+  const dirX=Math.cos(player.dir), dirY=Math.sin(player.dir);
+  const planeLen=Math.tan(FOV/2);
+  const planeX=-dirY*planeLen, planeY=dirX*planeLen;
+  const horizon = RH/2 + player.pitch;
+
+  // 地板 / 天花板
+  const fg=sctx.createLinearGradient(0,horizon,0,RH);
+  fg.addColorStop(0,'#1a1210'); fg.addColorStop(1,'#050303');
+  sctx.fillStyle=fg; sctx.fillRect(0,horizon,RW,RH-horizon);
+  const cg=sctx.createLinearGradient(0,0,0,horizon);
+  cg.addColorStop(0,'#000'); cg.addColorStop(1,'#120b12');
+  sctx.fillStyle=cg; sctx.fillRect(0,0,RW,horizon);
+
+  // 墙壁
+  for(let x=0;x<RW;x++){
+    const camX=2*x/RW-1;
+    const rdx=dirX+planeX*camX, rdy=dirY+planeY*camX;
+    const r=castRay(player.x,player.y,rdx,rdy);
+    zbuf[x]=r.perp;
+    if(!r.hit) continue;
+    const h=Math.min(RH*1.6, RH/r.perp);
+    const y0=horizon-h/2, y1=horizon+h/2;
+    const fog=Math.max(0.03, 1-(r.perp/MAXD));
+    const sideShade = r.side===1?0.62:1;
+    let tex;
+    if(grid[r.mapY][r.mapX]===3) tex=texDoor;
+    else tex = ((r.mapX*7+r.mapY*13)&1)===0 ? texBrick : texBrick2;
+    const tx=Math.floor(r.wallX*64);
+    const base=Math.floor(255*(fog*sideShade));
+    // 用离屏亮度控制：绘制纹理列
+    sctx.drawImage(tex, tx,0,1,64, x, y0, 1, h);
+    sctx.fillStyle='rgba(0,0,0,'+(1-fog).toFixed(3)+')';
+    sctx.fillRect(x,y0,1,h);
+    if(r.side===1){ sctx.fillStyle='rgba(0,0,0,0.38)'; sctx.fillRect(x,y0,1,h); }
+  }
+
+  // 精灵（幽灵 + 道具）
+  const sprites=[];
+  ghosts.forEach(g=>sprites.push({x:g.x,y:g.y,img:sprGhost,kind:'ghost',light:true}));
+  keysArr.forEach(k=>{ if(!k.collected) sprites.push({x:k.x,y:k.y,img:sprKey,kind:'key'}); });
+  batteries.forEach(b=>{ if(!b.taken) sprites.push({x:b.x,y:b.y,img:sprBattery,kind:'battery'}); });
+  notes.forEach(n=>{ if(!n.read) sprites.push({x:n.x,y:n.y,img:sprNote,kind:'note'}); });
+  sprites.sort((a,b)=> dist(b.x,b.y,player.x,player.y)-dist(a.x,a.y,player.x,player.y));
+
+  const invDet=1/(planeX*dirY-dirX*planeY);
+  for(let i=0;i<sprites.length;i++){
+    const s=sprites[i];
+    const sx=s.x-player.x, sy=s.y-player.y;
+    const tx=invDet*(dirY*sx-dirX*sy);
+    const ty=invDet*(-planeY*sx+planeX*sy);
+    if(ty<=0.05) continue;
+    const screenX=(RW/2)*(1+tx/ty);
+    if(screenX<-200||screenX>RW+200) continue;
+    const size=Math.abs(RH/ty);
+    const imgH=s.img.height, imgW=s.img.width;
+    const scale=size/imgH;
+    const drawW=imgW*scale, drawH=size;
+    const top=horizon-drawH/2;
+    // 逐列裁剪（z-buffer）
+    const left=Math.floor(screenX-drawW/2);
+    for(let col=Math.max(0,left); col<Math.min(RW,Math.floor(screenX+drawW/2)); col++){
+      if(ty < zbuf[col]){
+        const u=(col-left)/drawW;
+        if(u>=0&&u<=1){
+          sctx.globalAlpha=1;
+          sctx.drawImage(s.img, Math.floor(u*imgW),0,1,imgH, col, top, 1, drawH);
+        }
+      }
+    }
+    // 幽灵自发光
+    if(s.kind==='ghost'){
+      const grd=sctx.createRadialGradient(screenX,horizon,2,screenX,horizon,size*0.8);
+      grd.addColorStop(0,'rgba(190,220,255,0.10)'); grd.addColorStop(1,'rgba(190,220,255,0)');
+      sctx.globalAlpha=1;
+      sctx.fillStyle=grd;
+      sctx.fillRect(0,horizon-size,RW,size*2);
+    }
+  }
+  sctx.globalAlpha=1;
+
+  // 光照叠加（手电筒）
+  ctx.drawImage(scene,0,0,RW,RH);
+  applyLighting(horizon);
+}
+
+function applyLighting(horizon){
+  // 手电筒/环境光：径向渐变 multiply
+  let flicker=1;
+  if(flashlightOn && battery<30) flicker = 0.72 + Math.random()*0.55;
+  let centerR, stops;
+  if(flashlightOn && battery>0){
+    centerR = 180*flicker;
+    stops = [
+      [0,'rgba(255,252,245,1)'],
+      [0.32,'rgba(226,210,185,1)'],
+      [0.7,'rgba(105,88,74,1)'],
+      [1,'rgba(24,18,16,1)']
+    ];
+  } else {
+    centerR = 70;
+    stops = [
+      [0,'rgba(76,68,78,1)'],
+      [1,'rgba(6,5,8,1)']
+    ];
+  }
+  const g=ctx.createRadialGradient(RW/2,horizon,3,RW/2,horizon,centerR);
+  stops.forEach(s=>g.addColorStop(s[0],s[1]));
+  ctx.save();
+  ctx.globalCompositeOperation='multiply';
+  ctx.fillStyle=g; ctx.fillRect(0,0,RW,RH);
+  ctx.restore();
+  // 暗角
+  const v=ctx.createRadialGradient(RW/2,RH/2,RH*0.42,RW/2,RH/2,RH*1.0);
+  v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,0.75)');
+  ctx.fillStyle=v; ctx.fillRect(0,0,RW,RH);
+  // 理智低时红色脉冲
+  if(sanity<30){
+    ctx.fillStyle='rgba(140,10,20,'+(0.10+Math.sin(performance.now()/180)*0.08).toFixed(3)+')';
+    ctx.fillRect(0,0,RW,RH);
+  }
+}
+
+/* ===================== 小地图 ===================== */
+const mm = document.getElementById('minimap');
+const mmc = mm.getContext('2d');
+function drawMinimap(){
+  const w=mm.width, h=mm.height;
+  const cs=Math.min(w/MW,h/MH);
+  mmc.fillStyle='rgba(0,0,0,0.5)'; mmc.fillRect(0,0,w,h);
+  for(let y=0;y<MH;y++) for(let x=0;x<MW;x++){
+    const c=grid[y][x];
+    if(c===1) mmc.fillStyle='#3a332c';
+    else if(c===3) mmc.fillStyle='#6a8a4a';
+    else mmc.fillStyle='#0e0a08';
+    mmc.fillRect(x*cs,y*cs,cs+0.5,cs+0.5);
+  }
+  // 道具
+  keysArr.forEach(k=>{ if(!k.collected){ mmc.fillStyle='#e6c768'; mmc.fillRect((k.x-0.5)*cs+cs/4,(k.y-0.5)*cs+cs/4,cs/2,cs/2);} });
+  batteries.forEach(b=>{ if(!b.taken){ mmc.fillStyle='#34a84e'; mmc.fillRect((b.x-0.5)*cs+cs/4,(b.y-0.5)*cs+cs/4,cs/2,cs/2);} });
+  // 幽灵
+  ghosts.forEach(g=>{
+    if(dist(g.x,g.y,player.x,player.y)<6){
+      mmc.fillStyle='#ff3b30'; mmc.beginPath();
+      mmc.arc(g.x*cs,g.y*cs,cs*0.5,0,Math.PI*2); mmc.fill();
+    }
+  });
+  // 玩家
+  mmc.fillStyle='#fff';
+  mmc.beginPath(); mmc.arc(player.x*cs,player.y*cs,cs*0.55,0,Math.PI*2); mmc.fill();
+}
+
+/* ===================== 拾取与交互 ===================== */
+function tryPickup(){
+  keysArr.forEach(k=>{
+    if(!k.collected && dist(k.x,k.y,player.x,player.y)<0.55){
+      k.collected=true; keysCollected++; sfx('key');
+      msg('🔑 找到一把钥匙 ('+keysCollected+'/3)');
+    }
+  });
+  batteries.forEach(b=>{
+    if(!b.taken && dist(b.x,b.y,player.x,player.y)<0.55){
+      b.taken=true; battery=Math.min(100,battery+55); sfx('battery');
+      msg('🔋 电量 +55');
+    }
+  });
+  notes.forEach((n,i)=>{
+    if(!n.read && dist(n.x,n.y,player.x,player.y)<0.55){
+      n.read=true; sfx('note'); openNote(NOTE_TEXTS[i%NOTE_TEXTS.length]);
+    }
+  });
+}
+function tryExit(){
+  if(!exitCell) return;
+  const d=dist(exitCell.x+0.5, exitCell.y+0.5, player.x, player.y);
+  if(d<1.4){
+    if(keysCollected>=3){ win(); }
+    else msg('大门紧锁，需要 3 把钥匙（当前 '+keysCollected+'/3）');
+  }
+}
+
+/* ===================== 幽灵 AI ===================== */
+function updateGhosts(dt){
+  ghosts.forEach(g=>{
+    if(g.scareCd>0) g.scareCd-=dt;
+    const d=dist(g.x,g.y,player.x,player.y);
+    const chasing = d<7 && hasLOS(g.x,g.y,player.x,player.y) && state==='playing';
+    let sp = chasing?1.35:0.6;
+    let nx=g.x, ny=g.y;
+    if(chasing){
+      const a=Math.atan2(player.y-g.y, player.x-g.x);
+      g.dir=a; nx=g.x+Math.cos(a)*sp*dt; ny=g.y+Math.sin(a)*sp*dt;
+    } else {
+      g.wTimer-=dt;
+      if(g.wTimer<=0){ g.wTimer=1.5+Math.random()*2.5; g.dir+= (Math.random()-0.5)*2.4; }
+      nx=g.x+Math.cos(g.dir)*sp*dt; ny=g.y+Math.sin(g.dir)*sp*dt;
+    }
+    if(canMove(nx,ny,0.22)){ g.x=nx; g.y=ny; }
+    else { g.dir += Math.PI*0.6; }
+    // 接触
+    if(d<0.5 && g.scareCd<=0 && state==='playing'){
+      triggerScare(g);
+    }
+  });
+}
+function triggerScare(g){
+  sanity -= 30; if(sanity<0) sanity=0;
+  sfx('stinger');
+  shake=26; scareTimer=0.6;
+  g.scareCd=3;
+  const cell=randomFloorCell(); g.x=cell.x; g.y=cell.y;
+  // 全屏惊吓
+  drawScareFace();
+  const sc=document.getElementById('scare'); sc.classList.add('show');
+  setTimeout(()=>{ sc.classList.remove('show'); }, 480);
+  if(sanity<=0){ death(); }
+  else msg('😱 它抓住了你！理智 -30');
+}
+
+/* ===================== 更新 ===================== */
+let stepTimer=0, heartTimer=0, whisperTimer=0;
+function update(dt){
+  if(state!=='playing') return;
+  const dirX=Math.cos(player.dir), dirY=Math.sin(player.dir);
+  let mx=0, my=0;
+  if(keys['KeyW']||keys['ArrowUp']) { mx+=dirX; my+=dirY; }
+  if(keys['KeyS']||keys['ArrowDown']) { mx-=dirX; my-=dirY; }
+  if(keys['KeyA']){ mx+=dirY; my-=dirX; }
+  if(keys['KeyD']){ mx-=dirY; my+=dirX; }
+  if(keys['ArrowLeft']) player.dir-=0.045;
+  if(keys['ArrowRight']) player.dir+=0.045;
+  const mlen=Math.hypot(mx,my);
+  let moving=false;
+  if(mlen>0){
+    moving=true;
+    const sp=2.2*dt; mx=sp*mx/mlen; my=sp*my/mlen;
+    const nx=player.x+mx, ny=player.y+my;
+    if(canMove(nx,player.y,PLR)) player.x=nx;
+    if(canMove(player.x,ny,PLR)) player.y=ny;
+  }
+  // 脚步
+  if(moving){ stepTimer-=dt; if(stepTimer<=0){ stepTimer=0.46; sfx('step'); } }
+  // 电量
+  if(flashlightOn){ battery=Math.max(0,battery-dt*0.5); if(battery<=0){ flashlightOn=false; msg('手电筒没电了……'); } }
+  else { battery=Math.min(100,battery+dt*0.06); }
+  // 理智
+  let near=1e9, nearGhost=null;
+  ghosts.forEach(g=>{ const d=dist(g.x,g.y,player.x,player.y); if(d<near){ near=d; nearGhost=g; } });
+  if(nearGhost && near<1.4 && hasLOS(player.x,player.y,nearGhost.x,nearGhost.y)){ sanity-=dt*8; }
+  else { sanity=Math.min(100,sanity+dt*0.6); }
+  if(sanity<=0){ sanity=0; death(); }
+  // 幽灵
+  updateGhosts(dt);
+  // 心跳 & 低语
+  if(near<3.2){
+    heartTimer-=dt;
+    if(heartTimer<=0){ heartTimer=Math.max(0.32, near*0.32); sfx('heart'); }
+    whisperTimer-=dt;
+    if(whisperTimer<=0){ whisperTimer=2.5+Math.random()*4; sfx('whisper'); }
+  } else { heartTimer=0; whisperTimer=0; }
+  tryPickup();
+  tryExitHint();
+  if(shake>0) shake=Math.max(0,shake-dt*40);
+  if(scareTimer>0) scareTimer-=dt;
+  updateHUD();
+}
+
+function tryExitHint(){
+  if(!exitCell) return;
+  const d=dist(exitCell.x+0.5,exitCell.y+0.5,player.x,player.y);
+  if(d<1.4){
+    if(keysCollected>=3) setObjective('大门钥匙齐全！面向大门按 E 逃出 →');
+    else setObjective('大门紧锁 — 还差 '+(3-keysCollected)+' 把钥匙（按 E 查看）');
+  } else {
+    setObjective(keysCollected>=3?'钥匙齐全！找到大门逃出去':'寻找 3 把钥匙 · 避开游荡的幽灵');
+  }
+}
+
+/* ===================== HUD ===================== */
+const sanityFill=document.getElementById('sanityFill');
+const batteryFill=document.getElementById('batteryFill');
+const keyCount=document.getElementById('keyCount');
+const objectiveEl=document.getElementById('objective');
+let objText='';
+function setObjective(t){ objText=t; objectiveEl.textContent=t; }
+function updateHUD(){
+  sanityFill.style.width=Math.max(0,sanity)+'%';
+  batteryFill.style.width=Math.max(0,battery)+'%';
+  keyCount.textContent=keysCollected;
+}
+
+/* ===================== 界面切换 ===================== */
+function openNote(t){
+  state='note';
+  document.getElementById('noteText').textContent=t;
+  document.getElementById('noteBox').classList.add('show');
+  document.exitPointerLock && document.exitPointerLock();
+}
+function closeNote(){
+  document.getElementById('noteBox').classList.remove('show');
+  if(sanity>0 && keysCollected<3) { state='playing'; canvas.requestPointerLock&&canvas.requestPointerLock(); }
+  else if(keysCollected>=3){ state='playing'; canvas.requestPointerLock&&canvas.requestPointerLock(); }
+  else { /* 已死或已胜利，保持 */ }
+}
+function death(){
+  if(state==='dead'||state==='win') return;
+  state='dead';
+  document.exitPointerLock && document.exitPointerLock();
+  document.getElementById('death').classList.remove('hidden');
+  stopAmbient();
+}
+function win(){
+  if(state==='win') return;
+  state='win';
+  document.exitPointerLock && document.exitPointerLock();
+  document.getElementById('win').classList.remove('hidden');
+  stopAmbient();
+}
+function startGame(){
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('death').classList.add('hidden');
+  document.getElementById('win').classList.add('hidden');
+  document.getElementById('hud').classList.add('show');
+  state='playing';
+  initAudio(); startAmbient();
+  canvas.requestPointerLock && canvas.requestPointerLock();
+  updateHUD();
+  setObjective('寻找 3 把钥匙 · 避开游荡的幽灵');
+}
+function resetGame(){
+  keysCollected=0; battery=100; sanity=100; flashlightOn=true; shake=0;
+  player.x=startX; player.y=startY; player.dir=0; player.pitch=0;
+  keysArr.forEach(k=>k.collected=false);
+  batteries.forEach(b=>b.taken=false);
+  notes.forEach(n=>n.read=false);
+  ghostSpawns.forEach((s,i)=>{ ghosts[i].x=s.x; ghosts[i].y=s.y; ghosts[i].scareCd=0; ghosts[i].wTimer=0; });
+  document.getElementById('noteBox').classList.remove('show');
+  document.getElementById('scare').classList.remove('show');
+  document.getElementById('death').classList.add('hidden');
+  document.getElementById('win').classList.add('hidden');
+  updateHUD();
+}
+
+/* ===================== 主循环 ===================== */
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  if(state==='playing'||state==='paused'||state==='note') update(dt);
+  // 渲染（含震动）
+  if(state!=='menu'){
+    ctx.save();
+    if(shake>0){ ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake); }
+    render();
+    ctx.restore();
+    drawMinimap();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ===================== 启动 ===================== */
+document.getElementById('btnStart').addEventListener('click',startGame);
+document.getElementById('btnRetry').addEventListener('click',()=>{ resetGame(); startGame(); });
+document.getElementById('btnAgain').addEventListener('click',()=>{ resetGame(); startGame(); });
+canvas.addEventListener('click',()=>{
+  if(state==='paused'){ resume(); }
+  else if(state==='playing' && !pointerLocked){ canvas.requestPointerLock&&canvas.requestPointerLock(); }
+});
+bindInput();
+drawScareFace();
+loop(performance.now());
+
+/* ===================== 地图校验（控制台） ===================== */
+function validateMap(){
+  const issues=[];
+  if(MAP.some(r=>r.length!==MW)) issues.push('地图行宽不一致');
+  if(grid.flat().every(v=>v!==0)) issues.push('无可行走区域');
+  // BFS 连通性
+  const seen=new Set(); const q=[[Math.floor(startX),Math.floor(startY)]];
+  seen.add(Math.floor(startX)+','+Math.floor(startY));
+  while(q.length){
+    const [cx,cy]=q.shift();
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+      const nx=cx+dx,ny=cy+dy;
+      if(nx<0||ny<0||nx>=MW||ny>=MH) return;
+      const key=nx+','+ny;
+      if(seen.has(key)) return;
+      if(grid[ny][nx]===0){ seen.add(key); q.push([nx,ny]); }
+    });
+  }
+  keysArr.forEach((k,i)=>{ if(!seen.has(Math.floor(k.x)+','+Math.floor(k.y))) issues.push('钥匙'+(i+1)+'不可达'); });
+  if(exitCell){
+    const adj=[[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>seen.has((exitCell.x+dx)+','+(exitCell.y+dy)));
+    if(!adj) issues.push('出口不可达');
+  }
+  if(issues.length) console.warn('地图问题:',issues);
+  else console.log('地图校验通过 ✅  尺寸 '+MW+'×'+MH+'，钥匙3把，出口可达');
+}
+validateMap();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>自由城 · GTA-LITE</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="top-left">
+      <div id="money">$0</div>
+      <div id="stars"></div>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="220" height="220"></canvas>
+      <div id="clock">08:00</div>
+    </div>
+
+    <div id="peak-bar">
+      <div id="mission">自由探索 · 找找黄标</div>
+    </div>
+
+    <div id="speedo" class="hidden">
+      <span id="speed-val">0</span><small>km/h</small>
+    </div>
+
+    <div id="crosshair" class="hidden"></div>
+    <div id="toast"></div>
+
+    <div id="keys">
+      <div><b>WASD</b> 移动</div>
+      <div><b>鼠标</b> 视角</div>
+      <div><b>Shift</b> 跑</div>
+      <div><b>F</b> 上车 / 下车</div>
+      <div><b>空格</b> 跳 / 手刹</div>
+      <div><b>左键</b> 开枪</div>
+      <div><b>M</b> 静音</div>
+    </div>
+  </div>
+
+  <div id="start">
+    <div class="brand">
+      <h1>自由城</h1>
+      <p class="sub">GTA-LITE · 浏览器里的开放世界小样</p>
+    </div>
+    <button id="start-btn">进入城市</button>
+    <div id="start-help">
+      <span>WASD 移动</span><span>鼠标 视角</span><span>F 抢车</span>
+      <span>左键 开枪</span><span>Shift 疾跑</span><span>空格 跳</span>
+    </div>
+    <p class="note">提示：城里随便逛，路边任何一辆车都能抢。干了坏事会有⭐⭐追你。</p>
+  </div>
+
+  <div id="pause" class="hidden">
+    <div>已暂停</div>
+    <small>点击画面继续</small>
+  </div>
+
+  <div id="loading">正在生成城市…</div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

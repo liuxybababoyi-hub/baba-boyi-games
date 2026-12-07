@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MINI GAMES · 小游戏合集</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --card: #141822;
+    --line: #232a38;
+    --text: #e8ecf4;
+    --muted: #8b94a7;
+    --accent: #f0c65a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1b2233 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #241d10 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  header {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 64px 24px 28px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 5vw, 48px);
+    letter-spacing: .18em;
+    font-weight: 800;
+  }
+  h1::after {
+    content: "";
+    display: block;
+    width: 64px;
+    height: 3px;
+    margin-top: 18px;
+    background: var(--accent);
+  }
+  .sub {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+    max-width: 620px;
+  }
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 8px 24px 80px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  a.card {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  a.card:hover {
+    transform: translateY(-4px);
+    border-color: #3a465e;
+    box-shadow: 0 16px 40px rgba(0,0,0,.45);
+  }
+  .thumb {
+    aspect-ratio: 16 / 10;
+    width: 100%;
+    object-fit: cover;
+    display: block;
+    background: #0e1118;
+    border-bottom: 1px solid var(--line);
+    filter: saturate(.9);
+  }
+  .body { padding: 16px 18px 20px; }
+  .title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .title b { font-size: 17px; letter-spacing: .04em; }
+  .title span { font-size: 11px; color: var(--accent); letter-spacing: .16em; white-space: nowrap; }
+  .desc {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+  .tag {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 11px;
+    color: #aab3c5;
+  }
+  footer {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+    color: #5f6a7d;
+    font-size: 12px;
+    line-height: 1.9;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MINI GAMES</h1>
+  <p class="sub">纯浏览器渲染的小游戏合集，无需安装，点开即玩。<br>推荐桌面浏览器 + 鼠标键盘；手机上部分游戏操作会受限。</p>
+</header>
+<main>
+  <a class="card" href="gta-3d/index.html">
+    <img class="thumb" src="gta-3d/preview.png" alt="GTA-3D 截图" loading="lazy">
+    <div class="body">
+      <div class="title"><b>自由之城 · GTA-3D</b><span>3D · 开放世界</span></div>
+      <p class="desc">第一人称漫步霓虹街区，上车、驾驶、看小地图，在城市里随便逛。</p>
+      <span class="tag">WASD 移动 · 鼠标视角 · F 上下车</span>
+    </div>
+  </a>
+  <a class="card" href="gta-lite/index.html">
+    <img class="thumb" src="gta-lite/preview.jpg" alt="GTA-LITE 截图" loading="lazy">
+    <div class="body">
+      <div class="title"><b>自由城 · GTA-LITE</b><span>3D · 沙盒</span></div>
+      <p class="desc">轻量级的城市沙盒：抢车、撞人、跑任务，浏览器里的小 GTA。</p>
+      <span class="tag">WASD 移动 · 鼠标视角 · Shift 跑</span>
+    </div>
+  </a>
+  <a class="card" href="isle/index.html">
+    <img class="thumb" src="isle/preview.jpg" alt="ISLE 截图" loading="lazy">
+    <div class="body">
+      <div class="title"><b>ISLE · 浮岛</b><span>等距 · 解谜</span></div>
+      <p class="desc">等距视角的推箱子解谜，把石头推进缺口，铺路走进光门。</p>
+      <span class="tag">点击格子移动 · R 重来</span>
+    </div>
+  </a>
+  <a class="card" href="haunted-house/index.html">
+    <img class="thumb" src="haunted-house/preview.png" alt="鬼屋探险截图" loading="lazy">
+    <div class="body">
+      <div class="title"><b>鬼屋探险</b><span>恐怖 · 探索</span></div>
+      <p class="desc">深夜闯进废弃古宅，靠手电筒找到三把钥匙，从大门逃出去。</p>
+      <span class="tag">WASD 移动 · F 手电筒 · E 交互</span>
+    </div>
+  </a>
+  <a class="card" href="sniper/index.html">
+    <img class="thumb" src="sniper/preview.jpg" alt="静默靶场截图" loading="lazy">
+    <div class="body">
+      <div class="title"><b>静默靶场 · SILENT RANGE</b><span>3D · 射击</span></div>
+      <p class="desc">室内靶场训练：呼吸、瞄准、扳机，从新手到地狱四档难度。</p>
+      <span class="tag">鼠标瞄准 · 左键射击 · R 换弹</span>
+    </div>
+  </a>
+</main>
+<footer>
+  全部为 HTML5 / WebGL 单页游戏，托管于 GitHub Pages。<br>
+  首次加载会拉取 three.js 等资源，网络慢时请稍等几秒。
+</footer>
+</body>
+</html>

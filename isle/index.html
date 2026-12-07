@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ISLE · 浮岛</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div id="top">
+      <div id="level-name">一 · 缺口</div>
+      <div id="moves">步数 0</div>
+    </div>
+    <div id="hint">点击相邻格子移动 · 推石入坑即填平 · R 重来</div>
+  </div>
+
+  <div id="start">
+    <div class="brand">
+      <h1>ISLE</h1>
+      <p class="sub">浮 岛</p>
+    </div>
+    <button id="start-btn">开始</button>
+    <p class="note">等距视角 · 推石填坑 · 抵达光门</p>
+  </div>
+
+  <div id="win" class="hidden">
+    <h2 id="win-title">关卡完成</h2>
+    <p id="win-note"></p>
+    <button id="next-btn">下一关</button>
+  </div>
+
+  <div id="loading">正在搭建浮岛</div>
+</div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
